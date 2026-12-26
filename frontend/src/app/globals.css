@@ -1,0 +1,646 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens — a light, ocean-inspired palette for reading on deck in
+ * sunlight.
+ *
+ * The token NAMES are historical: the shell was once dark navy ("abyss") with
+ * pale text ("foam"). Every component is written against these names, so the
+ * redesign remaps their VALUES instead of touching every class — and keeps the
+ * pairings that matter for contrast: `abyss-*` are now the surfaces (light),
+ * `foam-*` the text (dark), and `text-abyss-950` on a `signal-*` fill is now
+ * white on a deep colour, still well above WCAG AA.
+ *
+ *   abyss-950  page background        #F6FAFB
+ *   abyss-900  surface (cards)        #FFFFFF
+ *   abyss-800  secondary surface      #EAF4F7
+ *   abyss-700  border                 #DCE8EC
+ *   abyss-600  strong border          #C2D5DC
+ *   foam-100   main text (deep blue)  #123E50   (11.9:1 on white)
+ *   foam-300   secondary text         #3F6475   (6.4:1 on white)
+ *   foam-500 / signal-teal  primary   #087F98   (4.6:1 on white)
+ *   signal-lime   success             #21865F   (4.6:1)
+ *   signal-amber  caution, as ink     #9A5B00   (5.6:1) — the bright caution
+ *                 #E5A33D is `caution` and used only as a fill or a border
+ *   signal-coral  danger              #C93636   (5.0:1)
+ *
+ * New code should prefer the semantic names (`ocean`, `ink`, `muted`,
+ * `surface`, `line`, `success`, `caution`, `danger`).
+ */
+@theme {
+  --color-abyss-950: #f6fafb;
+  --color-abyss-900: #ffffff;
+  --color-abyss-800: #eaf4f7;
+  --color-abyss-700: #dce8ec;
+  --color-abyss-600: #c2d5dc;
+  --color-abyss-500: #9fbac4;
+
+  --color-foam-100: #123e50;
+  --color-foam-300: #3f6475;
+  --color-foam-500: #087f98;
+
+  --color-signal-teal: #087f98;
+  --color-signal-amber: #9a5b00;
+  --color-signal-coral: #c93636;
+  --color-signal-lime: #21865f;
+
+  --color-ocean: #087f98;
+  --color-ocean-dark: #066a7f;
+  --color-ocean-soft: #e3f3f6;
+  --color-ink: #123e50;
+  --color-muted: #3f6475;
+  --color-page: #f6fafb;
+  --color-surface: #ffffff;
+  --color-surface-2: #eaf4f7;
+  --color-line: #dce8ec;
+  --color-success: #21865f;
+  --color-success-soft: #e6f4ee;
+  --color-caution: #e5a33d;
+  --color-caution-ink: #9a5b00;
+  --color-caution-soft: #fdf3e2;
+  --color-danger: #d64545;
+  --color-danger-ink: #c93636;
+  --color-danger-soft: #fbeaea;
+
+  /* System UI first, then Noto for each Indian script the phone may lack. */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Telugu',
+    'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gujarati', 'Noto Sans Oriya',
+    'Nirmala UI', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* The hairline that sweeps under the layer bar while layers load. */
+  --animate-map-loading: map-loading 1.4s ease-in-out infinite;
+}
+
+@keyframes map-loading {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Indic scripts stack vowel signs above and below the line: give them room. */
+:lang(hi),
+:lang(mr),
+:lang(bn),
+:lang(ta),
+:lang(te),
+:lang(kn),
+:lang(ml),
+:lang(gu),
+:lang(or) {
+  line-height: 1.65;
+}
+
+/* One visible focus ring everywhere, for keyboards and switch access. */
+:focus-visible {
+  outline: 3px solid var(--color-ocean);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Soft elevation used by cards and floating map furniture. */
+.shadow-soft {
+  box-shadow:
+    0 1px 2px rgb(18 62 80 / 0.06),
+    0 4px 14px rgb(18 62 80 / 0.08);
+}
+.shadow-float {
+  box-shadow:
+    0 2px 4px rgb(18 62 80 / 0.08),
+    0 12px 32px rgb(18 62 80 / 0.16);
+}
+
+/* The mobile sheet slides; reduced motion makes it jump instead. */
+.sheet-animate {
+  transition: height 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-animate {
+    transition: none;
+  }
+  .animate-bounce,
+  .animate-pulse {
+    animation: none;
+  }
+}
+
+/* Space for the phone's home bar under the bottom navigation. */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/*
+ * The map.
+ *
+ * Every rule that must beat Leaflet's is scoped under `.marine-canvas`:
+ * `leaflet.css` is imported from `MarineMap.tsx`, so Next.js puts it AFTER this
+ * file and it wins every tie.
+ *
+ * `tiles-marine` is EOX Terrain Light: white land and a slate sea with the sea
+ * bed in relief. The filter drops the tiles' own colours, which are blocky
+ * once strengthened, and lays one blue over the relief; the land is bright
+ * enough to stay white. `tiles-standard`
+ * is OpenStreetMap quietened a little; below about 0.6 saturation its sea
+ * would go the same grey as its land, and on a fisherman's map the coast is
+ * the one line that must never be in doubt. Filters touch the base tiles only:
+ * a satellite product keeps its own colours.
+ */
+.marine-canvas .tiles-marine {
+  filter: grayscale(1) sepia(1) hue-rotate(170deg) saturate(1.5) contrast(0.6) brightness(1.4);
+}
+.marine-canvas .tiles-standard {
+  filter: saturate(0.85) brightness(1.07) contrast(0.88);
+}
+/* The sea under tiles still on their way, instead of Leaflet's grey. */
+.marine-canvas.leaflet-container {
+  background-color: #b4d9ea;
+}
+
+.marine-canvas.leaflet-container {
+  font-family: var(--font-sans);
+}
+
+.marine-canvas .leaflet-popup-content-wrapper,
+.marine-canvas .leaflet-popup-tip {
+  background-color: #ffffff;
+  color: #0f172a;
+  border-radius: 0.6rem;
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.08),
+    0 8px 24px rgb(15 23 42 / 0.16);
+}
+
+.marine-canvas .leaflet-popup-content {
+  margin: 0.75rem 0.9rem;
+  line-height: 1.4;
+}
+
+.leaflet-popup-close-button {
+  color: #64748b !important;
+}
+
+/* Tooltips carry the sampled numbers (SST, wave height) — small, legible, light. */
+.marine-canvas .leaflet-tooltip {
+  background-color: #ffffff;
+  color: #0f172a;
+  border: 1px solid rgb(15 23 42 / 0.1);
+  border-radius: 0.4rem;
+  box-shadow: 0 4px 12px rgb(15 23 42 / 0.14);
+  font-weight: 500;
+}
+.marine-canvas .leaflet-tooltip-top::before {
+  border-top-color: #ffffff;
+}
+
+.leaflet-control-attribution {
+  background-color: rgb(255 255 255 / 0.82) !important;
+  color: #475569 !important;
+  font-size: 10px;
+}
+
+.leaflet-control-attribution a {
+  color: #0369a1 !important;
+}
+
+/* Thin scrollbars in the shell's own border colour. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-abyss-600) transparent;
+}
+
+/*
+ * A strip that scrolls sideways but shows no bar — the map's layer row.
+ *
+ * It has to live here rather than as a `[scrollbar-width:none]` utility on
+ * the element: the `*` rule above is unlayered, and unlayered CSS beats
+ * anything in Tailwind's `utilities` layer whatever its specificity. The
+ * utility was silently losing, and the bar was reserving 11px for a scrollbar
+ * it never drew.
+ */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* A phone with the conversation at full height: of the map only a strip is
+   left, and the edges of its cards and buttons there would look broken. */
+@media (max-width: 1023px) {
+  .map-section--strip .map-frame > :not(.marine-map),
+  .map-section--strip .map-controls,
+  .map-section--strip .leaflet-control-container {
+    visibility: hidden;
+  }
+}
+
+/* --- Marks on the map. Each is centred on its place by `.map-sign`. ------- */
+.map-sign > div > div {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+/* A finger-sized target (40 px) around a small mark. */
+.zone-mark::before,
+.zone-group::before,
+.harbour-mark::before,
+.harbour-dot::before,
+.alert-mark::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 40px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+}
+
+.zone-mark,
+.zone-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.zone-mark {
+  width: 28px;
+  height: 28px;
+  color: #0b5f57;
+  background: #ffffff;
+  border: 2.5px solid #0b7f74;
+  box-shadow: 0 2px 6px rgb(15 45 60 / 0.35);
+}
+.zone-mark i {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #0b5f57;
+  font:
+    700 11px/16px system-ui,
+    sans-serif;
+  text-align: center;
+  box-shadow: 0 1px 3px rgb(15 45 60 / 0.35);
+}
+.zone-mark--pick {
+  color: #ffffff;
+  background: #0b7f74;
+  border-color: #ffffff;
+}
+.zone-mark--avoid {
+  border-color: #be123c;
+  color: #be123c;
+}
+.zone-mark--avoid i {
+  color: #be123c;
+}
+.zone-mark--selected {
+  width: 38px;
+  height: 38px;
+  font-size: 16px;
+  color: #ffffff;
+  background: #005f56;
+  border: 3px solid #ffffff;
+  box-shadow:
+    0 0 0 4px rgb(0 95 86 / 0.35),
+    0 4px 12px rgb(15 45 60 / 0.45);
+}
+.zone-mark--selected.zone-mark--avoid {
+  background: #be123c;
+}
+.zone-mark--dim {
+  opacity: 0.6;
+}
+/* A group is a pill with a fish and a count, never to be read as "zone 12". */
+.zone-group {
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
+  color: #ffffff;
+  background: #0b7f74;
+  border: 2.5px solid #ffffff;
+  box-shadow:
+    0 0 0 3px rgb(11 127 116 / 0.25),
+    0 2px 8px rgb(15 45 60 / 0.35);
+}
+
+.harbour-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  color: #123e50;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgb(15 45 60 / 0.4);
+  cursor: pointer;
+}
+.harbour-mark--chosen {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: #ffffff;
+  background: #123e50;
+  border: 2.5px solid #ffffff;
+}
+.asked-mark {
+  /* The point of the pin, not its middle, stands on the place. */
+  margin-top: -17px;
+  filter: drop-shadow(0 1px 2px rgb(15 45 60 / 0.45));
+}
+.harbour-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #123e50;
+  border: 1.5px solid #ffffff;
+}
+
+/* Names and figures: ink with a white edge, so no box hides the map. */
+.map-word {
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #123e50;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 2px #fff,
+    0 0 3px #fff,
+    0 0 4px #fff;
+}
+.map-word--strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+.map-sign > div > .map-word--right {
+  left: 15px;
+  transform: translate(0, -50%);
+}
+.map-sign > div > .map-word--left {
+  right: 15px;
+  transform: translate(0, -50%);
+}
+.map-sign > div > .map-word--below {
+  top: 17px;
+  transform: translate(-50%, 0);
+}
+.map-word--strong.map-word--right {
+  left: 19px;
+}
+.map-word--strong.map-word--left {
+  right: 19px;
+}
+.map-word--strong.map-word--below {
+  top: 24px;
+}
+
+.alert-mark {
+  filter: drop-shadow(0 2px 3px rgb(15 45 60 / 0.4));
+  cursor: pointer;
+}
+.alert-mark b {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  border: 2px solid #ffffff;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  -webkit-text-fill-color: #ffffff;
+}
+
+.route-label {
+  white-space: nowrap;
+  padding: 6px 11px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  background: #1d4ed8;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 8px rgb(15 45 60 / 0.35);
+  cursor: pointer;
+}
+.route-label--doubtful {
+  color: #5c3700;
+  background: #fdf3e2;
+  border-color: #e5a33d;
+}
+.route-arrow {
+  display: flex;
+}
+.map-sign > div > .route-pin {
+  transform: translate(-50%, -100%);
+  filter: drop-shadow(0 2px 3px rgb(15 45 60 / 0.4));
+}
+
+.sea-value {
+  white-space: nowrap;
+  padding: 3px 7px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.92);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+/* On a dark picture the names turn light. */
+[data-view='satellite'] .map-word {
+  color: #ffffff;
+  text-shadow:
+    0 0 2px #0b2430,
+    0 0 3px #0b2430,
+    0 0 5px #0b2430;
+}
+
+/* Asked about and not read: a ring with a dash, unlike any figure. */
+.sea-value--none {
+  padding: 2px 6px;
+  background: transparent;
+  border: 1.5px dashed #475569;
+  color: #334155;
+}
+.flow-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.flow-mark b {
+  margin-top: -1px;
+  font-size: 11px;
+  line-height: 1;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 3px #fff,
+    0 0 4px #fff;
+}
+.wind-particles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0.75;
+}
+
+.boats-mark {
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px dashed #7e22ce;
+  color: #7e22ce;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.report-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2.5px dashed #a21caf;
+  font-size: 15px;
+  line-height: 1;
+}
+.report-mark--hazard {
+  background: #fdf3e2;
+}
+
+/* Lines drawn by INCOIS run smooth at every width. */
+.pfz-line--selected {
+  filter: drop-shadow(0 0 4px rgb(0 95 86 / 0.6));
+}
+
+/* --- Map furniture ---------------------------------------------------- */
+.map-control {
+  display: flex;
+  width: 46px;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background-color: #ffffff;
+  color: var(--color-ink);
+  box-shadow:
+    0 2px 4px rgb(18 62 80 / 0.08),
+    0 8px 20px rgb(18 62 80 / 0.18);
+}
+.map-control--joined {
+  border-radius: 0;
+  box-shadow: none;
+}
+.map-control:hover {
+  background-color: var(--color-ocean-soft);
+}
+.map-control svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* With the sheet half up, the buttons that two fingers can replace give way. */
+.map-frame {
+  container: map / size;
+}
+@container map (max-height: 330px) {
+  .map-zoom {
+    display: none;
+  }
+}
+
+.view-sample {
+  display: block;
+  height: 34px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+}
+.view-sample--marine {
+  background: linear-gradient(115deg, #ffffff 38%, #9edcf3 39% 60%, #5f9cc0);
+}
+.view-sample--standard {
+  background: linear-gradient(115deg, #e6efd9 38%, #bcdde8 39%);
+}
+.view-sample--satellite {
+  background: linear-gradient(115deg, #6d7a4d 38%, #16384f 39%);
+}
+
+/* The phone's sheet overlaps the map by 20 px; the credits must stay readable. */
+@media (max-width: 1023px) {
+  .marine-canvas .leaflet-bottom {
+    bottom: 20px;
+  }
+}
+
+/* The halo around the user's position breathes, so it is found at a glance. */
+.map-user-halo {
+  animation: map-user-halo 2.2s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes map-user-halo {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-user-halo {
+    animation: none;
+  }
+}
+
+/* Hatching for areas with rules: defined in map/Boundaries.tsx. */
+.marine-canvas .zone-fill--closed {
+  fill: url('#zone-closed');
+}
+.marine-canvas .zone-fill--caution {
+  fill: url('#zone-caution');
+}
+.marine-canvas .zone-fill--protected {
+  fill: url('#zone-protected');
+}
