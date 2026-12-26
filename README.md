@@ -98,26 +98,20 @@ flowchart TB
     db[("PostgreSQL<br/>and PostGIS")]
     llm["Gemini or Groq<br/>optional"]
 
-    subgraph sources["Marine data sources"]
-        s1["INCOIS<br/>fishing zones"]
-        s2["Open-Meteo<br/>sea and weather"]
-        s3["NDMA SACHET<br/>official alerts"]
-        s4["IMD, GDACS, JTWC, NASA<br/>cyclones"]
-        s5["NOAA CoastWatch<br/>satellite chlorophyll"]
-    end
+    src["Marine data sources<br/>INCOIS: fishing zones<br/>Open-Meteo: sea and weather<br/>NDMA SACHET: official alerts<br/>IMD, GDACS, JTWC, NASA: cyclones<br/>NOAA CoastWatch: chlorophyll"]
 
     user --> web --> rest --> orch --> agents --> check
     check -->|"answer, map layers, sources"| web
     orch <-.-> llm
     agents <--> db
-    agents --> sources
+    agents --> src
 
     classDef ui fill:#d6eef3,stroke:#087f98,color:#123e50
     classDef core fill:#e3f1e7,stroke:#2f7d4f,color:#123e50
     classDef data fill:#fdf0d5,stroke:#b7791f,color:#123e50
     class chat,map,safety ui
     class rest,orch,agents,check core
-    class db,llm,s1,s2,s3,s4,s5 data
+    class db,llm,src data
 ```
 
 ### The agents
@@ -176,7 +170,7 @@ flowchart TD
 ### How a route is checked
 
 ```mermaid
-flowchart LR
+flowchart TB
     s(["Start and<br/>destination"]) --> grid["Sea grid, up to<br/>100 × 100 cells"]
     grid --> astar["A* search"]
     astar --> line["Straighten<br/>the path"]
@@ -431,7 +425,7 @@ SaagarDrishti-1/
 ## Deployment
 
 ```mermaid
-flowchart LR
+flowchart TB
     phone(["Browser or phone"]) --> vercel["Frontend<br/>Vercel"]
     vercel -->|"passes API calls on"| host["Backend<br/>Render or any Node.js host"]
     host --> sb[("Database<br/>Supabase with PostGIS")]
